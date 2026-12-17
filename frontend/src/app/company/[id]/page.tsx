@@ -74,7 +74,7 @@ const CompanyPage = () => {
     fetchCompany();
   }, [id]);
 
-  const isRecruiterOwner =user && company && user.user_id === company.recruiter_id;
+  const isRecruiterOwner = user && company && user.user_id === company.recruiter_id;
 
   const [isUpdatedModalOpen, setIsUpdatedModalOpen] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
@@ -104,7 +104,7 @@ const CompanyPage = () => {
     setis_active(true);
   };
 
-// handler  is used  to add a new job post to the  Company.
+  // handler  is used  to add a new job post to the  Company.
   const addJobHandler = async () => {
     setBtnLoading(true);
     try {
@@ -215,7 +215,7 @@ const CompanyPage = () => {
       setBtnLoading(false);
     }
   };
-  
+
 
   if (loading) return <Loading />;
   return (
@@ -256,6 +256,7 @@ const CompanyPage = () => {
 
           <Dialog>
             {/* Job section */}
+
             <Card className="shadow-lg border-2 overflow-hidden">
               <div className="bg-blue-600 border-b p-6">
                 <div className="flex items-center justify-between flex-wrap gap-4">
@@ -478,11 +479,10 @@ const CompanyPage = () => {
                               </h3>
 
                               <span
-                                className={`text-xs px-3 py-1 rounded-full flex items-center gap-1 ${
-                                  j.is_active
+                                className={`text-xs px-3 py-1 rounded-full flex items-center gap-1 ${j.is_active
                                     ? "bg-green-100 dark:bg-green-900/30 text-green-600"
                                     : "bg-gray-100 dark:bg-gray-800 text-gray-600"
-                                }`}
+                                  }`}
                               >
                                 {j.is_active ? (
                                   <CheckCircle size={14} />
@@ -523,7 +523,7 @@ const CompanyPage = () => {
                               </div>
                             </div>
                           </div>
-{/* this will lead us to the job site  */}
+                          {/* this will lead us to the job site  */}
                           <div className="flex items-center gap-2">
                             <Link href={`/jobs/${j.job_id}`}>
                               <Button
