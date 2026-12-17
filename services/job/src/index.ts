@@ -63,6 +63,8 @@ async function initDB() {
     ADD COLUMN IF NOT EXISTS knowledge_base_pdf_public_id VARCHAR(255)
     `;
 
+    await sql`CREATE EXTENSION IF NOT EXISTS vector`;
+
     await sql`
     CREATE TABLE IF NOT EXISTS applications(
     application_id SERIAL PRIMARY KEY,
@@ -75,6 +77,27 @@ async function initDB() {
     subscribed BOOLEAN,
     UNIQUE (job_id, applicant_id)
     )
+    `;
+
+    await sql`
+    CREATE TABLE IF NOT EXISTS job_embeddings(
+    embedding_id SERIAL PRIMARY KEY,
+    job_id INTEGER NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE,
+    chunk_text TEXT NOT NULL,
+    embedding vector(768) NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    `;
+
+    await sql`
+    CREATE INDEX IF NOT EXISTS idx_job_embeddings_job_id
+    ON job_embeddings (job_id)
+    `;
+
+    await sql`
+    CREATE INDEX IF NOT EXISTS idx_job_embeddings_embedding_hnsw
+    ON job_embeddings USING hnsw (embedding vector_cosine_ops)
     `;
 
     console.log(

@@ -6,9 +6,9 @@ dotenv.config();
 const connectionString = process.env.DB_URL as string;
 const useSsl = connectionString?.includes("sslmode=require");
 
-const pool = new Pool({
+export const pool = new Pool({
   connectionString,
-  max: 1,
+  max: 5,
   ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 

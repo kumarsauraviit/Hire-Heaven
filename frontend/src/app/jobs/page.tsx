@@ -3,9 +3,20 @@ import { Job } from "@/type";
 import React, { useEffect, useRef, useState } from "react";
 import Cookies from "js-cookie";
 import axios from "axios";
-import { job_service } from "@/context/AppContext";
+import { job_service, useAppData } from "@/context/AppContext";
 import { Button } from "@/components/ui/button";
-import { Briefcase, Filter, MapPin, Search, X } from "lucide-react";
+import {
+  Briefcase,
+  FileText,
+  Filter,
+  Loader2,
+  MapPin,
+  Search,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react";
+import toast from "react-hot-toast";
 import Loading from "@/components/loading";
 import JobCard from "@/components/job-card";
 import {
@@ -31,13 +42,58 @@ const locations: string[] = [
 ];
 
 const JobsPage = () => {
+  const { user } = useAppData();
   const [loading, setLoading] = useState(true);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [recommendedJobs, setRecommendedJobs] = useState<Job[] | null>(null);
+  const [recommendLoading, setRecommendLoading] = useState(false);
 
   const token = Cookies.get("token");
   const ref = useRef<HTMLButtonElement>(null);
+  const resumeInputRef = useRef<HTMLInputElement>(null);
+
+  async function findRelevantJobsHandler() {
+    if (!resumeFile) {
+      toast.error("Please upload your resume (PDF or DOCX)");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", resumeFile);
+
+    setRecommendLoading(true);
+    try {
+      const { data } = await axios.post(
+        `${job_service}/api/job/recommend`,
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setRecommendedJobs(data.recommendations || []);
+      toast.success(data.message || "Top relevant jobs loaded");
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message || "Failed to find relevant jobs"
+      );
+    } finally {
+      setRecommendLoading(false);
+    }
+  }
+
+  const clearRecommendations = () => {
+    setRecommendedJobs(null);
+    setResumeFile(null);
+    if (resumeInputRef.current) {
+      resumeInputRef.current.value = "";
+    }
+  };
 
   async function fetchJobs() {
     setLoading(true);
@@ -83,20 +139,103 @@ const JobsPage = () => {
           <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
             <div>
               <h1 className="text-3xl md:text-4xl font-bold mb-2">
-                Explore <span className="text-red-500">Oppertunities</span>
+                {recommendedJobs !== null ? (
+                  <>
+                    Recommended <span className="text-red-500">Matches</span>
+                  </>
+                ) : (
+                  <>
+                    Explore <span className="text-red-500">Oppertunities</span>
+                  </>
+                )}
               </h1>
-              <p className="text-base opacity-70">{jobs.length} jobs</p>
+              <p className="text-base opacity-70">
+                {recommendedJobs !== null
+                  ? `${recommendedJobs.length} top matching active jobs for your resume`
+                  : `${jobs.length} jobs`}
+              </p>
             </div>
 
-            <Button className="gap-2 h-11" onClick={clickEvent}>
-              <Filter size={18} /> Filters
-              {hasActiveFilters && (
-                <span className="ml-1 px-2 py-0.5 rounded-full bg-red-500 text-white text-xs">
-                  Active
-                </span>
+            <div className="flex items-center gap-2">
+              {recommendedJobs !== null && (
+                <Button
+                  variant="outline"
+                  className="gap-2 h-11"
+                  onClick={clearRecommendations}
+                >
+                  <X size={16} /> Show All Jobs
+                </Button>
               )}
-            </Button>
+
+              <Button className="gap-2 h-11" onClick={clickEvent}>
+                <Filter size={18} /> Filters
+                {hasActiveFilters && (
+                  <span className="ml-1 px-2 py-0.5 rounded-full bg-red-500 text-white text-xs">
+                    Active
+                  </span>
+                )}
+              </Button>
+            </div>
           </div>
+
+          {user?.role === "jobseeker" && (
+            <div className="mb-6 p-5 rounded-xl border-2 bg-background shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-semibold flex items-center gap-2">
+                    <Sparkles size={18} className="text-blue-600" />
+                    Find Relevant Jobs from Your Resume
+                  </h2>
+                  <p className="text-sm opacity-70">
+                    Upload your resume (PDF or DOCX) to semantically match
+                    against active job knowledge bases and get your top 10
+                    recommendations.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    ref={resumeInputRef}
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(e) =>
+                      setResumeFile(e.target.files?.[0] || null)
+                    }
+                    className="hidden"
+                  />
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-2 h-11"
+                    onClick={() => resumeInputRef.current?.click()}
+                  >
+                    <Upload size={16} />
+                    {resumeFile ? resumeFile.name : "Upload Resume (PDF/DOCX)"}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    disabled={recommendLoading || !resumeFile}
+                    onClick={findRelevantJobsHandler}
+                    className="gap-2 h-11 bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    {recommendLoading ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        Matching Jobs...
+                      </>
+                    ) : (
+                      <>
+                        <FileText size={16} />
+                        Find Relevant Jobs
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {hasActiveFilters && (
             <div className="flex items-center gap-2 flex-wrap">
@@ -129,13 +268,13 @@ const JobsPage = () => {
             </div>
           )}
 
-          {loading ? (
+          {loading || recommendLoading ? (
             <Loading />
           ) : (
             <>
-              {jobs && jobs.length > 0 ? (
+              {(recommendedJobs ?? jobs) && (recommendedJobs ?? jobs).length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                  {jobs.map((job) => (
+                  {(recommendedJobs ?? jobs).map((job) => (
                     <JobCard job={job} key={job.job_id} />
                   ))}
                 </div>
@@ -144,7 +283,11 @@ const JobsPage = () => {
                   <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
                     <Briefcase size={40} className="opacity-40" />
                   </div>
-                  <h3 className="text-xl font-semibold mb-2">No Jobs found</h3>
+                  <h3 className="text-xl font-semibold mb-2">
+                    {recommendedJobs !== null
+                      ? "No matching active jobs found yet"
+                      : "No Jobs found"}
+                  </h3>
                 </div>
               )}
             </>

@@ -1,7 +1,13 @@
 import axios from "axios";
 import { AuthenticatedRequest } from "../middlewares/auth.js";
 import getBuffer from "../utils/buffer.js";
-import { sql } from "../utils/db.js";
+import { pool, sql } from "../utils/db.js";
+import {
+  chunkAndEmbedText,
+  extractTextFromUploadedFile,
+  replaceJobEmbeddings,
+  toPgVectorLiteral,
+} from "../utils/documentProcessor.js";
 import ErrorHandler from "../utils/errorHandler.js";
 import { TryCatch } from "../utils/TryCatch.js";
 import { applicationStatusUpdateTemplate } from "../tempelete.js";
@@ -157,19 +163,74 @@ export const createJob = TryCatch(async (req: AuthenticatedRequest, res) => {
 
   let knowledgeBasePdfUrl: string | null = null;
   let knowledgeBasePdfPublicId: string | null = null;
+  let preparedEmbeddings: { chunks: string[]; embeddings: number[][] } | null =
+    null;
 
   if (req.file) {
+    // 1-4: Extract readable text, split into chunks, and generate per-chunk embeddings
+    const extractedText = await extractTextFromUploadedFile(req.file, ["pdf"]);
+    preparedEmbeddings = await chunkAndEmbedText(extractedText);
+
+    // Upload original PDF to existing storage service
     const uploaded = await uploadKnowledgeBasePdf(req.file);
     knowledgeBasePdfUrl = uploaded.url;
     knowledgeBasePdfPublicId = uploaded.public_id;
   }
 
-  const [newJob] =
-    await sql`INSERT INTO jobs (title, description, salary, location, role, job_type, work_location, company_id, posted_by_recuriter_id, openings, knowledge_base_pdf, knowledge_base_pdf_public_id) VALUES (${title}, ${description}, ${Number(salary)}, ${location}, ${role}, ${job_type}, ${work_location}, ${company_id}, ${user.user_id}, ${Number(openings)}, ${knowledgeBasePdfUrl}, ${knowledgeBasePdfPublicId}) RETURNING *`;
+  const client = await pool.connect();
+  let newJob: any;
+
+  try {
+    await client.query("BEGIN");
+
+    const jobResult = await client.query(
+      `INSERT INTO jobs (title, description, salary, location, role, job_type, work_location, company_id, posted_by_recuriter_id, openings, knowledge_base_pdf, knowledge_base_pdf_public_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       RETURNING *`,
+      [
+        title,
+        description,
+        Number(salary),
+        location,
+        role,
+        job_type,
+        work_location,
+        company_id,
+        user.user_id,
+        Number(openings),
+        knowledgeBasePdfUrl,
+        knowledgeBasePdfPublicId,
+      ]
+    );
+    newJob = jobResult.rows[0];
+
+    // 5: Store per-chunk vector embeddings associated with jobId in pgvector
+    if (preparedEmbeddings && req.file) {
+      await replaceJobEmbeddings(
+        client,
+        newJob.job_id,
+        preparedEmbeddings.chunks,
+        preparedEmbeddings.embeddings,
+        {
+          sourceFileName: req.file.originalname,
+          companyId: Number(company_id),
+          title,
+        }
+      );
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 
   res.json({
     message: "Job posted successfully",
     job: newJob,
+    indexedChunks: preparedEmbeddings?.chunks.length ?? 0,
   });
 });
 
@@ -203,7 +264,7 @@ export const updateJob = TryCatch(async (req: AuthenticatedRequest, res) => {
   } = req.body;
 
   const [existingJob] =
-    await sql`SELECT posted_by_recuriter_id, knowledge_base_pdf, knowledge_base_pdf_public_id FROM jobs WHERE job_id = ${req.params.jobId}`;
+    await sql`SELECT posted_by_recuriter_id, company_id, knowledge_base_pdf, knowledge_base_pdf_public_id FROM jobs WHERE job_id = ${req.params.jobId}`;
 
   if (!existingJob) {
     throw new ErrorHandler(404, "Job not found");
@@ -217,8 +278,13 @@ export const updateJob = TryCatch(async (req: AuthenticatedRequest, res) => {
     existingJob.knowledge_base_pdf ?? null;
   let knowledgeBasePdfPublicId: string | null =
     existingJob.knowledge_base_pdf_public_id ?? null;
+  let preparedEmbeddings: { chunks: string[]; embeddings: number[][] } | null =
+    null;
 
   if (req.file) {
+    const extractedText = await extractTextFromUploadedFile(req.file, ["pdf"]);
+    preparedEmbeddings = await chunkAndEmbedText(extractedText);
+
     const uploaded = await uploadKnowledgeBasePdf(
       req.file,
       existingJob.knowledge_base_pdf_public_id
@@ -230,23 +296,98 @@ export const updateJob = TryCatch(async (req: AuthenticatedRequest, res) => {
   const normalizedIsActive =
     typeof is_active === "boolean" ? is_active : is_active === "true";
 
-  const [updatedJob] = await sql`UPDATE jobs SET title = ${title},
-  description = ${description},
-  salary = ${salary ? Number(salary) : null},
-  location = ${location},
-  role = ${role},
-  job_type = ${job_type},
-  work_location = ${work_location},
-  openings = ${Number(openings)},
-  is_active = ${normalizedIsActive},
-  knowledge_base_pdf = ${knowledgeBasePdfUrl},
-  knowledge_base_pdf_public_id = ${knowledgeBasePdfPublicId}
-  WHERE job_id = ${req.params.jobId} RETURNING *;
-  `;
+  const client = await pool.connect();
+  let updatedJob: any;
+
+  try {
+    await client.query("BEGIN");
+
+    const updateResult = await client.query(
+      `UPDATE jobs SET title = $1,
+       description = $2,
+       salary = $3,
+       location = $4,
+       role = $5,
+       job_type = $6,
+       work_location = $7,
+       openings = $8,
+       is_active = $9,
+       knowledge_base_pdf = $10,
+       knowledge_base_pdf_public_id = $11
+       WHERE job_id = $12 RETURNING *`,
+      [
+        title,
+        description,
+        salary ? Number(salary) : null,
+        location,
+        role,
+        job_type,
+        work_location,
+        Number(openings),
+        normalizedIsActive,
+        knowledgeBasePdfUrl,
+        knowledgeBasePdfPublicId,
+        req.params.jobId,
+      ]
+    );
+    updatedJob = updateResult.rows[0];
+
+    if (preparedEmbeddings && req.file) {
+      await replaceJobEmbeddings(
+        client,
+        updatedJob.job_id,
+        preparedEmbeddings.chunks,
+        preparedEmbeddings.embeddings,
+        {
+          sourceFileName: req.file.originalname,
+          companyId: existingJob.company_id,
+          title,
+        }
+      );
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 
   res.json({
     message: "Job updated successfully",
     job: updatedJob,
+    indexedChunks: preparedEmbeddings?.chunks.length ?? undefined,
+  });
+});
+
+export const deleteJob = TryCatch(async (req: AuthenticatedRequest, res) => {
+  const user = req.user;
+
+  if (!user) {
+    throw new ErrorHandler(401, "Authentication required");
+  }
+
+  if (user.role !== "recruiter") {
+    throw new ErrorHandler(403, "Forbidden: Only recruiter can delete a job");
+  }
+
+  const [existingJob] =
+    await sql`SELECT job_id, posted_by_recuriter_id FROM jobs WHERE job_id = ${req.params.jobId}`;
+
+  if (!existingJob) {
+    throw new ErrorHandler(404, "Job not found");
+  }
+
+  if (existingJob.posted_by_recuriter_id !== user.user_id) {
+    throw new ErrorHandler(403, "Forbidden: You are not allowed");
+  }
+
+  // ON DELETE CASCADE removes associated job_embeddings and applications
+  await sql`DELETE FROM jobs WHERE job_id = ${req.params.jobId}`;
+
+  res.json({
+    message: "Job and associated embeddings deleted successfully",
   });
 });
 
@@ -411,6 +552,101 @@ export const updateApplication = TryCatch(
       message: "Application updated",
       job,
       updatedApplication,
+    });
+  }
+);
+
+export const recommendJobs = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const user = req.user;
+
+    if (!user) {
+      throw new ErrorHandler(401, "Authentication required");
+    }
+
+    if (user.role !== "jobseeker") {
+      throw new ErrorHandler(
+        403,
+        "Forbidden: Only job seekers can access job recommendations"
+      );
+    }
+
+    const file = req.file;
+    if (!file) {
+      throw new ErrorHandler(400, "Resume file (PDF or DOCX) is required");
+    }
+
+    // 1-4: Extract text from resume (PDF/DOCX), chunk, and embed using the same Gemini model
+    const resumeText = await extractTextFromUploadedFile(file, ["pdf", "docx"]);
+    const { embeddings } = await chunkAndEmbedText(resumeText);
+
+    const vectorLiterals = embeddings.map(toPgVectorLiteral);
+
+    // 5-7: Vector similarity search on active jobs, group by job_id, aggregate & rank top 10
+    const recommendations = await sql.query(
+      `WITH resume_vectors AS (
+         SELECT unnest($1::text[])::vector AS vec
+       ),
+       chunk_scores AS (
+         SELECT
+           je.job_id,
+           je.embedding_id,
+           MAX(GREATEST(0, 1 - (je.embedding <=> rv.vec))) AS best_sim
+         FROM job_embeddings je
+         JOIN jobs j ON j.job_id = je.job_id
+         CROSS JOIN resume_vectors rv
+         WHERE j.is_active = true
+         GROUP BY je.job_id, je.embedding_id
+       ),
+       ranked_jobs AS (
+         SELECT
+           cs.job_id,
+           AVG(cs.best_sim) FILTER (WHERE cs.rn <= 5) AS top_avg_sim,
+           MAX(cs.best_sim) AS max_sim,
+           COUNT(*) FILTER (WHERE cs.best_sim >= 0.45)::int AS matched_chunks
+         FROM (
+           SELECT
+             job_id,
+             best_sim,
+             ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY best_sim DESC) AS rn
+           FROM chunk_scores
+         ) cs
+         GROUP BY cs.job_id
+       )
+       SELECT
+         j.job_id,
+         j.title,
+         j.description,
+         j.salary,
+         j.location,
+         j.job_type,
+         j.openings,
+         j.role,
+         j.work_location,
+         j.company_id,
+         j.posted_by_recuriter_id,
+         j.knowledge_base_pdf,
+         j.created_at,
+         j.is_active,
+         c.name AS company_name,
+         c.logo AS company_logo,
+         ROUND((0.7 * rj.top_avg_sim + 0.3 * rj.max_sim)::numeric, 4)::float8 AS similarity_score,
+         rj.matched_chunks
+       FROM ranked_jobs rj
+       JOIN jobs j ON j.job_id = rj.job_id
+       JOIN companies c ON c.company_id = j.company_id
+       WHERE j.is_active = true
+       ORDER BY similarity_score DESC, rj.max_sim DESC
+       LIMIT 10`,
+      [vectorLiterals]
+    );
+
+    res.json({
+      message:
+        recommendations.length > 0
+          ? "Top relevant jobs retrieved successfully"
+          : "No active jobs with Knowledge Base embeddings found yet",
+      recommendations,
     });
   }
 );

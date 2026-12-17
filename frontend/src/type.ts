@@ -113,6 +113,8 @@ export interface Job {
   posted_by_recuriter_id: number;
   knowledge_base_pdf?: string | null;
   knowledge_base_pdf_public_id?: string | null;
+  similarity_score?: number;
+  matched_chunks?: number;
   created_at: string;
   is_active: boolean;
 }

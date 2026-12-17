@@ -11,6 +11,7 @@ import {
   CheckCircle,
   DollarSign,
   MapPin,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "./ui/button";
@@ -74,12 +75,21 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
             <span>₹ {job.salary} P.A</span>
           </div>
 
-          {job.knowledge_base_pdf && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-medium">
-              <BookOpen size={13} />
-              <span>Job Knowledge Base PDF</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            {typeof job.similarity_score === "number" && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-xs font-semibold">
+                <Sparkles size={13} />
+                <span>{Math.round(job.similarity_score * 100)}% Match</span>
+              </div>
+            )}
+
+            {job.knowledge_base_pdf && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-medium">
+                <BookOpen size={13} />
+                <span>Job Knowledge Base PDF</span>
+              </div>
+            )}
+          </div>
         </div>
       </CardHeader>
 
