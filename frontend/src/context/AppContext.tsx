@@ -12,6 +12,7 @@ export const auth_service    = "http://localhost:5000";
 export const user_service    = "http://localhost:5002";
 export const job_service     = "http://localhost:5003";
 export const payment_service = "http://localhost:5004";
+export const chatbot_service = "http://localhost:5005";
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 

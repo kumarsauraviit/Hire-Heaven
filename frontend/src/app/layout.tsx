@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import NavBar from "@/components/navbar";
+import Chatbot from "@/components/chatbot";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppProvider } from "@/context/AppContext";
 
@@ -26,6 +27,7 @@ export default function RootLayout({
           >
             <NavBar />
             {children}
+            <Chatbot />
           </ThemeProvider>
           
         </AppProvider>
