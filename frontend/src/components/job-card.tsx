@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import {
   ArrowRight,
+  BookOpen,
   Briefcase,
   Building2,
   CheckCircle,
@@ -72,6 +73,13 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
             <DollarSign size={18} className="text-green-600" />
             <span>₹ {job.salary} P.A</span>
           </div>
+
+          {job.knowledge_base_pdf && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-medium">
+              <BookOpen size={13} />
+              <span>Job Knowledge Base PDF</span>
+            </div>
+          )}
         </div>
       </CardHeader>
 

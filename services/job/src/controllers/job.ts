@@ -89,6 +89,35 @@ export const deleteCompany = TryCatch(
   }
 );
 
+/** Validates and uploads a Job Knowledge Base PDF to the upload service. */
+async function uploadKnowledgeBasePdf(
+  file: Express.Multer.File,
+  existingPublicId?: string | null
+): Promise<{ url: string; public_id: string }> {
+  const isPdf =
+    file.mimetype === "application/pdf" ||
+    file.originalname.toLowerCase().endsWith(".pdf");
+
+  if (!isPdf) {
+    throw new ErrorHandler(400, "Job Knowledge Base must be a PDF file");
+  }
+
+  const fileBuffer = getBuffer(file);
+  if (!fileBuffer || !fileBuffer.content) {
+    throw new ErrorHandler(500, "Failed to create file buffer");
+  }
+
+  const { data } = await axios.post(
+    `${process.env.UPLOAD_SERVICE}/api/utils/upload`,
+    {
+      buffer: fileBuffer.content,
+      ...(existingPublicId ? { public_id: existingPublicId } : {}),
+    }
+  );
+
+  return { url: data.url, public_id: data.public_id };
+}
+
 export const createJob = TryCatch(async (req: AuthenticatedRequest, res) => {
   const user = req.user;
 
@@ -126,8 +155,17 @@ export const createJob = TryCatch(async (req: AuthenticatedRequest, res) => {
     throw new ErrorHandler(404, "Company not found");
   }
 
+  let knowledgeBasePdfUrl: string | null = null;
+  let knowledgeBasePdfPublicId: string | null = null;
+
+  if (req.file) {
+    const uploaded = await uploadKnowledgeBasePdf(req.file);
+    knowledgeBasePdfUrl = uploaded.url;
+    knowledgeBasePdfPublicId = uploaded.public_id;
+  }
+
   const [newJob] =
-    await sql`INSERT INTO jobs (title, description, salary, location, role, job_type, work_location, company_id, posted_by_recuriter_id, openings) VALUES (${title}, ${description}, ${salary}, ${location}, ${role}, ${job_type}, ${work_location}, ${company_id}, ${user.user_id}, ${openings}) RETURNING *`;
+    await sql`INSERT INTO jobs (title, description, salary, location, role, job_type, work_location, company_id, posted_by_recuriter_id, openings, knowledge_base_pdf, knowledge_base_pdf_public_id) VALUES (${title}, ${description}, ${Number(salary)}, ${location}, ${role}, ${job_type}, ${work_location}, ${company_id}, ${user.user_id}, ${Number(openings)}, ${knowledgeBasePdfUrl}, ${knowledgeBasePdfPublicId}) RETURNING *`;
 
   res.json({
     message: "Job posted successfully",
@@ -165,7 +203,7 @@ export const updateJob = TryCatch(async (req: AuthenticatedRequest, res) => {
   } = req.body;
 
   const [existingJob] =
-    await sql`SELECT posted_by_recuriter_id FROM jobs WHERE job_id = ${req.params.jobId}`;
+    await sql`SELECT posted_by_recuriter_id, knowledge_base_pdf, knowledge_base_pdf_public_id FROM jobs WHERE job_id = ${req.params.jobId}`;
 
   if (!existingJob) {
     throw new ErrorHandler(404, "Job not found");
@@ -175,15 +213,34 @@ export const updateJob = TryCatch(async (req: AuthenticatedRequest, res) => {
     throw new ErrorHandler(403, "Forbiden: You are not allowed");
   }
 
+  let knowledgeBasePdfUrl: string | null =
+    existingJob.knowledge_base_pdf ?? null;
+  let knowledgeBasePdfPublicId: string | null =
+    existingJob.knowledge_base_pdf_public_id ?? null;
+
+  if (req.file) {
+    const uploaded = await uploadKnowledgeBasePdf(
+      req.file,
+      existingJob.knowledge_base_pdf_public_id
+    );
+    knowledgeBasePdfUrl = uploaded.url;
+    knowledgeBasePdfPublicId = uploaded.public_id;
+  }
+
+  const normalizedIsActive =
+    typeof is_active === "boolean" ? is_active : is_active === "true";
+
   const [updatedJob] = await sql`UPDATE jobs SET title = ${title},
   description = ${description},
-  salary = ${salary},
+  salary = ${salary ? Number(salary) : null},
   location = ${location},
   role = ${role},
   job_type = ${job_type},
   work_location = ${work_location},
-  openings = ${openings},
-  is_active = ${is_active}
+  openings = ${Number(openings)},
+  is_active = ${normalizedIsActive},
+  knowledge_base_pdf = ${knowledgeBasePdfUrl},
+  knowledge_base_pdf_public_id = ${knowledgeBasePdfPublicId}
   WHERE job_id = ${req.params.jobId} RETURNING *;
   `;
 
@@ -232,7 +289,7 @@ export const getAllActiveJobs = TryCatch(async (req, res) => {
     location?: string;
   };
 
-  let querySting = `SELECT j.job_id, j.title, j.description, j.salary, j.location, j.job_type, j.role, j.work_location, j.created_at, c.name AS company_name, c.logo AS company_logo, c.company_id AS company_id FROM jobs j JOIN companies c ON j.company_id = c.company_id WHERE j.is_active = true`;
+  let querySting = `SELECT j.job_id, j.title, j.description, j.salary, j.location, j.job_type, j.role, j.work_location, j.knowledge_base_pdf, j.created_at, c.name AS company_name, c.logo AS company_logo, c.company_id AS company_id FROM jobs j JOIN companies c ON j.company_id = c.company_id WHERE j.is_active = true`;
 
   const values = [];
 

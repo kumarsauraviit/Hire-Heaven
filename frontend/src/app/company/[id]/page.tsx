@@ -13,11 +13,13 @@ import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
+  BookOpen,
   Briefcase,
   Building2,
   CheckCircle,
   Clock,
   DollarSign,
+  ExternalLink,
   Eye,
   FileText,
   Globe,
@@ -91,6 +93,7 @@ const CompanyPage = () => {
   const [job_type, setjob_type] = useState("");
   const [work_location, setwork_location] = useState("");
   const [is_active, setis_active] = useState(true);
+  const [knowledgeBasePdf, setKnowledgeBasePdf] = useState<File | null>(null);
 
   const clearInput = () => {
     settitle("");
@@ -102,25 +105,28 @@ const CompanyPage = () => {
     setjob_type("");
     setwork_location("");
     setis_active(true);
+    setKnowledgeBasePdf(null);
   };
 
   // handler  is used  to add a new job post to the  Company.
   const addJobHandler = async () => {
     setBtnLoading(true);
     try {
-      const jobData = {
-        title,
-        description,
-        role,
-        salary: Number(salary),
-        location,
-        openings: Number(openings),
-        job_type,
-        work_location,
-        company_id: id,
-      };
+      const formData = new FormData();
+      formData.append("title", title);
+      formData.append("description", description);
+      formData.append("role", role);
+      formData.append("salary", salary);
+      formData.append("location", location);
+      formData.append("openings", openings);
+      formData.append("job_type", job_type);
+      formData.append("work_location", work_location);
+      formData.append("company_id", String(id));
+      if (knowledgeBasePdf) {
+        formData.append("file", knowledgeBasePdf);
+      }
 
-      await axios.post(`${job_service}/api/job/new`, jobData, {
+      await axios.post(`${job_service}/api/job/new`, formData, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -132,7 +138,7 @@ const CompanyPage = () => {
       addModalRef.current?.click();
     } catch (error: any) {
       console.log(error);
-      toast.error(error.response.data.message);
+      toast.error(error?.response?.data?.message || "Failed to post job");
     } finally {
       setBtnLoading(false);
     }
@@ -170,6 +176,7 @@ const CompanyPage = () => {
     setjob_type(job.job_type);
     setwork_location(job.work_location);
     setis_active(job.is_active);
+    setKnowledgeBasePdf(null);
     setIsUpdatedModalOpen(true);
   };
 
@@ -184,21 +191,23 @@ const CompanyPage = () => {
 
     setBtnLoading(true);
     try {
-      const updateData = {
-        title,
-        description,
-        role,
-        salary: Number(salary),
-        location,
-        openings: Number(openings),
-        job_type,
-        work_location,
-        is_active,
-      };
+      const formData = new FormData();
+      formData.append("title", title);
+      formData.append("description", description);
+      formData.append("role", role);
+      formData.append("salary", salary);
+      formData.append("location", location);
+      formData.append("openings", openings);
+      formData.append("job_type", job_type);
+      formData.append("work_location", work_location);
+      formData.append("is_active", String(is_active));
+      if (knowledgeBasePdf) {
+        formData.append("file", knowledgeBasePdf);
+      }
 
       await axios.put(
         `${job_service}/api/job/${selectedJob.job_id}`,
-        updateData,
+        formData,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -210,7 +219,7 @@ const CompanyPage = () => {
       fetchCompany();
       handleCloseUpdateModal();
     } catch (error: any) {
-      toast.error(error.response.data.message);
+      toast.error(error?.response?.data?.message || "Failed to update job");
     } finally {
       setBtnLoading(false);
     }
@@ -443,6 +452,28 @@ const CompanyPage = () => {
                           </Select>
                         </div>
                       </div>
+
+                      <div className="space-y-2 pt-2 border-t">
+                        <Label
+                          htmlFor="knowledge-base-pdf"
+                          className="text-sm font-medium flex items-center gap-2"
+                        >
+                          <BookOpen size={16} /> Job Knowledge Base (PDF)
+                        </Label>
+                        <Input
+                          id="knowledge-base-pdf"
+                          type="file"
+                          accept="application/pdf"
+                          className="h-11 cursor-pointer"
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                            setKnowledgeBasePdf(e.target.files?.[0] || null)
+                          }
+                        />
+                        <p className="text-xs opacity-70">
+                          Upload a PDF with role details, expectations, or
+                          onboarding information for job seekers.
+                        </p>
+                      </div>
                     </div>
 
                     <DialogFooter>
@@ -521,6 +552,18 @@ const CompanyPage = () => {
                                 <Users size={16} />
                                 <span>{j.openings} openings</span>
                               </div>
+                              {j.knowledge_base_pdf && (
+                                <a
+                                  href={j.knowledge_base_pdf}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-1.5 text-blue-600 hover:underline font-medium"
+                                >
+                                  <BookOpen size={16} />
+                                  <span>Job Knowledge Base PDF</span>
+                                  <ExternalLink size={12} />
+                                </a>
+                              )}
                             </div>
                           </div>
                           {/* this will lead us to the job site  */}
@@ -755,11 +798,44 @@ const CompanyPage = () => {
                   </div>
                 </div>
 
+                <div className="space-y-2 pt-2 border-t">
+                  <Label
+                    htmlFor="update-knowledge-base-pdf"
+                    className="text-sm font-medium flex items-center gap-2"
+                  >
+                    <BookOpen size={16} /> Job Knowledge Base (PDF)
+                  </Label>
+                  {selectedJob?.knowledge_base_pdf && (
+                    <a
+                      href={selectedJob.knowledge_base_pdf}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs text-blue-600 hover:underline"
+                    >
+                      <FileText size={14} />
+                      View current Job Knowledge Base PDF
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                  <Input
+                    id="update-knowledge-base-pdf"
+                    type="file"
+                    accept="application/pdf"
+                    className="h-11 cursor-pointer"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setKnowledgeBasePdf(e.target.files?.[0] || null)
+                    }
+                  />
+                  <p className="text-xs opacity-70">
+                    Upload a new PDF to add or replace the Job Knowledge Base.
+                  </p>
+                </div>
+
               </div>
 
               <DialogFooter>
                 <DialogClose asChild>
-                  <Button ref={addModalRef} variant={"outline"}>
+                  <Button ref={updateModalRef} variant={"outline"}>
                     Cancel
                   </Button>
                 </DialogClose>

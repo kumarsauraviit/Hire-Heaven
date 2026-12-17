@@ -18,8 +18,8 @@ const router = express.Router();
 
 router.post("/company/new", isAuth, uploadFile, createCompany);
 router.delete("/company/:companyId", isAuth, deleteCompany);
-router.post("/new", isAuth, createJob);
-router.put("/:jobId", isAuth, updateJob);
+router.post("/new", isAuth, uploadFile, createJob);
+router.put("/:jobId", isAuth, uploadFile, updateJob);
 router.get("/company/all", isAuth, getAllCompany);
 router.get("/company/:id", getCompanyDetails);
 router.get("/all", getAllActiveJobs);

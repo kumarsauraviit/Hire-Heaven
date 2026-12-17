@@ -111,6 +111,8 @@ export interface Job {
   company_name: string;
   company_logo: string;
   posted_by_recuriter_id: number;
+  knowledge_base_pdf?: string | null;
+  knowledge_base_pdf_public_id?: string | null;
   created_at: string;
   is_active: boolean;
 }

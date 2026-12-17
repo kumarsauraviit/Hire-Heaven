@@ -7,10 +7,14 @@ import { Application, Job } from "@/type";
 import axios from "axios";
 import {
   ArrowRight,
+  BookOpen,
   Briefcase,
   Building2,
   CheckCircle2,
   DollarSign,
+  ExternalLink,
+  Eye,
+  FileText,
   MapPin,
   Users,
 } from "lucide-react";
@@ -42,6 +46,7 @@ const JobPage = () => {
   };
 
   const [loading, setLoading] = useState(true);
+  const [showKnowledgeBaseViewer, setShowKnowledgeBaseViewer] = useState(true);
 
   async function fetchSingleJob() {
     try {
@@ -235,6 +240,81 @@ const JobPage = () => {
                         {job.description}
                       </p>
                     </div>
+                  </div>
+
+                  {/* Job Knowledge Base */}
+                  <div className="space-y-4 mt-8">
+                    <div className="flex items-center justify-between flex-wrap gap-3">
+                      <h2 className="text-2xl font-bold flex items-center gap-2">
+                        <BookOpen size={24} className="text-blue-600" />
+                        Job Knowledge Base
+                      </h2>
+
+                      {job.knowledge_base_pdf && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="gap-2"
+                            onClick={() =>
+                              setShowKnowledgeBaseViewer((prev) => !prev)
+                            }
+                          >
+                            <Eye size={16} />
+                            {showKnowledgeBaseViewer
+                              ? "Hide PDF Reader"
+                              : "Read PDF Here"}
+                          </Button>
+                          <a
+                            href={job.knowledge_base_pdf}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button size="sm" className="gap-2">
+                              <ExternalLink size={16} />
+                              Open PDF in New Tab
+                            </Button>
+                          </a>
+                        </div>
+                      )}
+                    </div>
+
+                    {job.knowledge_base_pdf ? (
+                      <div className="rounded-lg border bg-background overflow-hidden">
+                        <div className="flex items-center justify-between gap-3 p-4 border-b bg-secondary/40">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="h-10 w-10 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                              <FileText size={20} className="text-red-600" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold">
+                                Job Knowledge Base Document (PDF)
+                              </p>
+                              <p className="text-xs opacity-70">
+                                Role details, technical context, and expectations
+                                provided by the recruiter
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {showKnowledgeBaseViewer && (
+                          <div className="w-full h-[650px] bg-muted">
+                            <iframe
+                              src={job.knowledge_base_pdf}
+                              title={`${job.title} - Job Knowledge Base`}
+                              className="w-full h-full border-0"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="p-6 rounded-lg bg-secondary border text-sm opacity-75">
+                        No Job Knowledge Base PDF has been uploaded for this job
+                        posting yet.
+                      </div>
+                    )}
                   </div>
                 </div>
               </Card>

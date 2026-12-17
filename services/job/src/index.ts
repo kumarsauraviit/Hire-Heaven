@@ -50,9 +50,17 @@ async function initDB() {
     work_location work_location NOT NULL,
     company_id INTEGER NOT NULL REFERENCES companies(company_id) ON DELETE CASCADE,
     posted_by_recuriter_id INTEGER NOT NULL,
+    knowledge_base_pdf TEXT,
+    knowledge_base_pdf_public_id VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_active BOOLEAN DEFAULT true
     )
+    `;
+
+    await sql`
+    ALTER TABLE jobs
+    ADD COLUMN IF NOT EXISTS knowledge_base_pdf TEXT,
+    ADD COLUMN IF NOT EXISTS knowledge_base_pdf_public_id VARCHAR(255)
     `;
 
     await sql`
