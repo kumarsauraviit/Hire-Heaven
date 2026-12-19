@@ -2,7 +2,7 @@
 import Link from "next/link";
 import React, { useState } from "react";
 import { Button } from "./ui/button";
-import { Briefcase, Home, Info, LogOut, Menu, User, X } from "lucide-react";
+import { Briefcase, Calendar, Home, Info, LogOut, Menu, User, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { ModeToggle } from "./mode-toggle";
@@ -56,6 +56,16 @@ const NavBar = () => {
               </Button>
             </Link>
 
+            {isAuth && (
+              <Link href={"/meetings"}>
+                <Button
+                  variant={"ghost"}
+                  className="flex items-center gap-2 font-medium"
+                >
+                  <Calendar size={16} /> Meetings
+                </Button>
+              </Link>
+            )}
 
             <Link href={"/about"}>
               <Button
@@ -105,6 +115,15 @@ const NavBar = () => {
                           variant={"ghost"}
                         >
                           <User size={16} /> My Profile
+                        </Button>
+                      </Link>
+
+                      <Link href={"/meetings"}>
+                        <Button
+                          className="w-full justify-start gap-2 mt-1"
+                          variant={"ghost"}
+                        >
+                          <Calendar size={16} /> Meetings
                         </Button>
                       </Link>
 
@@ -197,6 +216,14 @@ const NavBar = () => {
                   className="w-full justify-start gap-3 h-11"
                 >
                   <User size={18} /> My Profile
+                </Button>
+              </Link>
+              <Link href={"/meetings"} onClick={toggleMenu}>
+                <Button
+                  variant={"ghost"}
+                  className="w-full justify-start gap-3 h-11"
+                >
+                  <Calendar size={18} /> Meetings
                 </Button>
               </Link>
               <Button

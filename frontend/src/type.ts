@@ -146,3 +146,26 @@ export interface Application {
   job_salary: number;
   job_location: string;
 }
+
+export type MeetingStatus = "scheduled" | "completed" | "cancelled";
+
+export interface Meeting {
+  meeting_id: string;
+  job_id: number;
+  candidate_id: number;
+  interviewer_id: number;
+  scheduled_at: string;
+  duration: number;
+  meet_link: string;
+  status: MeetingStatus;
+  created_at: string;
+  updated_at: string;
+  job_title: string;
+  job_role?: string;
+  company_name: string;
+  company_logo?: string;
+  candidate_name: string;
+  candidate_email: string;
+  interviewer_name: string;
+  interviewer_email: string;
+}

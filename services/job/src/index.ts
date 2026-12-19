@@ -21,6 +21,9 @@ async function initDB() {
         IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'application_status') THEN 
         CREATE TYPE application_status AS ENUM ('Submitted', 'Rejected', 'Hired');
         END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'meeting_status') THEN
+        CREATE TYPE meeting_status AS ENUM ('scheduled', 'completed', 'cancelled');
+        END IF;
     END$$;
     `;
 
@@ -98,6 +101,31 @@ async function initDB() {
     await sql`
     CREATE INDEX IF NOT EXISTS idx_job_embeddings_embedding_hnsw
     ON job_embeddings USING hnsw (embedding vector_cosine_ops)
+    `;
+
+    await sql`
+    CREATE TABLE IF NOT EXISTS meetings(
+    meeting_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    job_id INTEGER NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE,
+    candidate_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    interviewer_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    scheduled_at TIMESTAMPTZ NOT NULL,
+    duration INTEGER NOT NULL CHECK (duration > 0),
+    meet_link VARCHAR(255) NOT NULL UNIQUE,
+    status meeting_status NOT NULL DEFAULT 'scheduled',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    `;
+
+    await sql`
+    CREATE INDEX IF NOT EXISTS idx_meetings_interviewer_scheduled
+    ON meetings (interviewer_id, scheduled_at)
+    `;
+
+    await sql`
+    CREATE INDEX IF NOT EXISTS idx_meetings_candidate_scheduled
+    ON meetings (candidate_id, scheduled_at)
     `;
 
     console.log(

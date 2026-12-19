@@ -10,6 +10,7 @@ import {
   BookOpen,
   Briefcase,
   Building2,
+  CalendarPlus,
   CheckCircle2,
   DollarSign,
   ExternalLink,
@@ -18,6 +19,7 @@ import {
   MapPin,
   Users,
 } from "lucide-react";
+import ScheduleInterviewDialog from "@/components/schedule-interview-dialog";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Cookies from "js-cookie";
@@ -98,6 +100,10 @@ const JobPage = () => {
       : jobApplications.filter((app) => app.status === filterStatus);
 
   const [value, setValue] = useState("");
+  const [scheduleTarget, setScheduleTarget] = useState<{
+    candidateId: number;
+    candidateLabel: string;
+  } | null>(null);
 
   const updateApplicationHandler = async (id: number) => {
     if (value === "") return toast.error("Please give valid value");
@@ -367,7 +373,7 @@ const JobPage = () => {
                       </span>
                     </div>
 
-                    <div className="flex gap-3 mb-3">
+                    <div className="flex gap-3 mb-3 flex-wrap items-center">
                       <Link
                         target="_blank"
                         href={e.resume}
@@ -383,6 +389,22 @@ const JobPage = () => {
                       >
                         View Profile
                       </Link>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 ml-auto"
+                        onClick={() =>
+                          setScheduleTarget({
+                            candidateId: e.applicant_id,
+                            candidateLabel: e.applicant_email,
+                          })
+                        }
+                      >
+                        <CalendarPlus size={14} />
+                        Schedule Interview
+                      </Button>
                     </div>
 
                     {/* update Status */}
@@ -422,6 +444,19 @@ const JobPage = () => {
             </>
           )}
         </div>
+      )}
+
+      {user && job && scheduleTarget && (
+        <ScheduleInterviewDialog
+          open={Boolean(scheduleTarget)}
+          onOpenChange={(open) => {
+            if (!open) setScheduleTarget(null);
+          }}
+          defaultJobId={job.job_id}
+          defaultJobTitle={job.title}
+          defaultCandidateId={scheduleTarget.candidateId}
+          defaultCandidateLabel={scheduleTarget.candidateLabel}
+        />
       )}
     </div>
   );
